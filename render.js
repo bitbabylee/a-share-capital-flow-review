@@ -7,6 +7,7 @@ const fmt = (x,d=2)=> x==null?'—':Number(x).toLocaleString('zh-CN',{minimumFra
 const cls = v => v>0?'up':(v<0?'down':'');
 const sign = (v,d=2)=> (v>0?'+':'')+fmt(v,d);
 const charts = [];
+document.title = D.text.title;
 function mk(id, opt){ const c = echarts.init($(id)); c.setOption(opt); charts.push(c); return c; }
 window.addEventListener('resize', ()=>charts.forEach(c=>c.resize()));
 const baseGrid = {left:56,right:56,top:36,bottom:44};
@@ -59,12 +60,12 @@ if (!D.nh_detail) $('nh_grid').style.display='none';
     <tr><td colspan="5" style="text-align:left;font-size:11.5px;color:var(--sub)">* 区间位置 = 收盘在本页展示窗口（${D.indices['上证指数'].dates_full[0]} 起）最高/最低价之间的相对位置</td></tr>`;
 })();
 mk('c_turn', {
-  tooltip: tipAxis, legend: {...legendTop,data:['两市成交额','较前日变化']}, grid: baseGrid,
+  tooltip: tipAxis, legend: {...legendTop,data:['两市成交额','较上次记录变化']}, grid: baseGrid,
   xAxis: {type:'category', data: D.turnover.dates},
   yAxis: [{type:'value',name:'亿元'},{type:'value',name:'亿元',splitLine:{show:false}}],
   series: [
     {name:'两市成交额',type:'bar',data:D.turnover.total,itemStyle:{color:'#9db4d8'},barMaxWidth:10},
-    {name:'较前日变化',type:'line',yAxisIndex:1,data:D.turnover.total.map((v,i)=>i?Math.round(v-D.turnover.total[i-1]):0),
+    {name:'较上次记录变化',type:'line',yAxisIndex:1,data:D.turnover.total.map((v,i)=>i?Math.round(v-D.turnover.total[i-1]):0),
      lineStyle:{color:GOLD,width:1.6},itemStyle:{color:GOLD},symbol:'none',smooth:true}
   ],
   dataZoom:[{type:'inside'},{type:'slider',height:16,bottom:8}]
@@ -144,13 +145,13 @@ mk('c_margin', {
 /* ④ 资金流（缺失时显示明确空状态） */
 (function(){
   const F = D.flow || {l1_in:[],l1_out:[],l2_in:[],l2_out:[]};
-  const level1 = D.flow_classification === 'eastmoney_industry' ? '东财行业' : '申万一级';
+  const level1 = D.flow_classification === 'daily31' ? '行业日报' : D.flow_classification === 'eastmoney_industry' ? '东财行业' : '申万一级';
   const block = (title, arr, isIn)=>{
     if (!arr || !arr.length) {
       const src = D.flow_src === 'eastmoney' ? '东方财富公开接口' : '当前数据源';
       const reason = D.flow_empty_reason || (D.flow_classification === 'eastmoney_industry' && title.startsWith('申万二级')
         ? '当前东财行业源不提供申万二级榜单' : src+'未返回该榜单');
-      return `<div class="card"><h3>${title}</h3><div class="empty-state">${reason}<br>已保留空值，未使用推算数据</div></div>`;
+      return `<div class="card"><h3>${title}</h3><div class="empty-state">${reason}<br>该项暂无数据</div></div>`;
     }
     const mx = Math.max(...arr.map(x=>Math.abs(x.v)));
     const items = arr.map(x=>`
@@ -165,11 +166,11 @@ mk('c_margin', {
 
 /* ⑤ 龙虎榜 */
 function lhbTable(id, arr, isBuy){
-  const rows = arr.map(x=>`<tr><td>${x.name}${x.code?`<span style="color:var(--sub);font-size:11.5px"> ${x.code}</span>`:`<span style="color:var(--sub);font-size:11.5px"> 代码待核验</span>`}</td>
+  const rows = arr.map(x=>`<tr><td>${x.name}${x.code?`<span style="color:var(--sub);font-size:11.5px"> ${x.code}</span>`:`<span style="color:var(--sub);font-size:11.5px"> 代码待核验（unresolved）</span>`}</td>
     <td class="${cls(x.pct)}">${x.pct==null?'—':sign(x.pct)+'%'}</td>
     <td class="${isBuy?'up':'down'}">${sign(x.net,0)}</td><td>${sign(x.ratio)}%</td>
     <td>${x.window==='3日'?'<span class="win">3日窗口</span>':'当日'}</td></tr>`).join('');
-  $(id).innerHTML = `<tr><th>个股</th><th>涨跌幅</th><th>机构净${isBuy?'买':'卖'}(万)</th><th>占比</th><th>窗口</th></tr>${rows||'<tr><td colspan=5 style="text-align:center;color:var(--sub)">当日无上榜</td></tr>'}`;
+  $(id).innerHTML = `<tr><th>个股</th><th>涨跌幅</th><th>机构净${isBuy?'买':'卖'}(万)</th><th>占比</th><th>窗口</th></tr>${rows||'<tr><td colspan=5 style="text-align:center;color:var(--sub)">该窗口无符合条件的样本</td></tr>'}`;
 }
 if (D.lhb && D.lhb.buy){
 lhbTable('lhb_buy', D.lhb.buy, true);
